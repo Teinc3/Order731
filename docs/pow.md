@@ -56,3 +56,20 @@ See [api.md](/docs/api.md#pow-module) for payload and buffer size specification.
 ## Expected Searchspace
 - On connection, the required bitLength is 16.
 - On heartbeat (keepAlive), the required bitLength is 19.
+
+## Throughput Results
+### Hardware Specification
+- CPU: AMD Ryzen 7 5800X, 16-process Node.js v24.11.1 running `ref/HashGenerator.js`
+- NVIDIA GeForce RTX 3070 prewarmed, `build/pow.exe` over binary STDIO
+
+### Results
+| Workload | Total Search Space | Node.js (16) | CUDA PoW | Speedup | GPU Throughput |
+|---|---|---|---|---|---|
+| 64 × 30-bit | 68,719,476,736 | 129,982.9 ms (0.49 solves/s, 213.92 MHz) | 3,244.9 ms (19.7 solves/s) | 40.1x | 21.18 GHz |
+| 5000 × 19-bit | 2,621,440,000 | 6,099.3 ms (819.77 solves/s, 218.04 MHz) | 382.8 ms* (13,063.3 solves/s) | 15.9x* | 6.85 GHz* |
+| 4500 × 16-bit + 500 × 19-bit (mixed) | 557,056,000 | 1,317.8 ms (3,794.09 solves/s, 208.01 MHz) | 33.6 ms (148,590.2 solves/s) | 39.2x | 16.55 GHz |
+
+### Notes
+- 100% preimage match across all 10,064 requests.
+- JS exits early on the first matching candidate (~50% of search space scanned on average, Poisson Distribution with lambda = 2^(bits-30)), while GPU always scans the full space and tiebreaks via `atomicMin` to prevent warp divergence. Raw speedup is roughly 2× wall-time speedup (~99× faster than 16 CPU threads at steady state, `21.18 GHz` vs `214 MHz`).
+- `5000 x 19-bit` hit a one-off ~250 ms latency dip, an earlier burst with 2500 challenges ran in `66.8 ms` (`19.62 GHz`).
